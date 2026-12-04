@@ -32,6 +32,9 @@ def make(series: Series, start: date, end: date) -> pd.DataFrame:
     last, step = SHAPES[series.id]
     dates = pd.bdate_range(start, end) if series.frequency == "daily" else pd.date_range(start, end, freq="MS")
     walk = np.cumsum(rng.normal(0, step, len(dates)))
+    if series.change == "pct":
+        # A level that moves by percent never reaches zero, so walk in proportion to its last value.
+        return pd.DataFrame({"date": dates, "value": last * np.exp((walk - walk[-1]) / last)})
     return pd.DataFrame({"date": dates, "value": walk - walk[-1] + last})
 
 

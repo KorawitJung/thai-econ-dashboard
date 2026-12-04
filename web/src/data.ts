@@ -3,6 +3,10 @@ export type Text = Record<Lang, string>
 export type Frequency = 'daily' | 'monthly' | 'event'
 /** 'pct': percent change of a level. 'diff': plain difference, for rates and balances. */
 export type ChangeKind = 'pct' | 'diff'
+/** Which direction of a move is good news. null: no judgment, as for an exchange rate. */
+export type Good = 'up' | 'down' | null
+/** 'bars': a balance drawn as columns from zero. */
+export type ChartForm = 'line' | 'bars'
 export type Point = readonly [date: string, value: number]
 
 export interface Series {
@@ -14,6 +18,8 @@ export interface Series {
   decimals: number
   frequency: Frequency
   change: ChangeKind
+  good: Good
+  chart: ChartForm
   source: Text
   points: Point[]
   /** Event series only: the latest decision meeting, even one that left the rate unchanged. */
@@ -75,6 +81,8 @@ function text(o: Obj, key: string, at: string): Text {
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const FREQUENCIES: readonly Frequency[] = ['daily', 'monthly', 'event']
 const CHANGES: readonly ChangeKind[] = ['pct', 'diff']
+const GOODS: readonly Good[] = ['up', 'down', null]
+const CHARTS: readonly ChartForm[] = ['line', 'bars']
 
 function point(x: unknown, at: string): Point {
   if (!Array.isArray(x) || x.length !== 2) throw new DataError(`${at} is not a [date, value] pair`)
@@ -90,6 +98,9 @@ function series(x: unknown, at: string, groupIds: Set<string>): Series {
   if (!FREQUENCIES.includes(frequency as Frequency)) throw new DataError(`${at}.frequency "${frequency}" is unknown`)
   const change = str(o, 'change', at)
   if (!CHANGES.includes(change as ChangeKind)) throw new DataError(`${at}.change "${change}" is unknown`)
+  if (!GOODS.includes(o.good as Good)) throw new DataError(`${at}.good ${JSON.stringify(o.good) ?? 'undefined'} is unknown`)
+  const chart = str(o, 'chart', at)
+  if (!CHARTS.includes(chart as ChartForm)) throw new DataError(`${at}.chart "${chart}" is unknown`)
   const group = str(o, 'group', at)
   if (!groupIds.has(group)) throw new DataError(`${at}.group "${group}" is not in groups`)
   const decimals = o.decimals
@@ -109,7 +120,7 @@ function series(x: unknown, at: string, groupIds: Set<string>): Series {
   return {
     id: str(o, 'id', at), group, name: text(o, 'name', at), sub: text(o, 'sub', at),
     unit: str(o, 'unit', at), decimals, frequency: frequency as Frequency, change: change as ChangeKind,
-    source: text(o, 'source', at), points,
+    good: o.good as Good, chart: chart as ChartForm, source: text(o, 'source', at), points,
     ...(meeting && { meeting }),
   }
 }

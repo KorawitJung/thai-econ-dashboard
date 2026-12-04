@@ -92,7 +92,7 @@ def build(sample: bool, today: date) -> dict:
         entry = {
             "id": s.id, "group": s.group, "name": vars(s.name), "sub": vars(s.sub),
             "unit": s.unit, "decimals": s.decimals, "frequency": s.frequency, "change": s.change,
-            "source": vars(s.source),
+            "good": s.good, "chart": s.chart, "source": vars(s.source),
             "points": points(s, df, start, today),
         }
         if s.meeting:
