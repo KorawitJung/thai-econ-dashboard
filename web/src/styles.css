@@ -259,8 +259,9 @@ svg.chart line.zero { stroke: var(--muted); }
 /* Columns sit in equal slots, capped at 24px so the leftover slot is air, with at least a 2px gap. */
 .chart-bar { position: absolute; transform: translateX(-50%); background: var(--pos); border-radius: 4px 4px 0 0; pointer-events: none; }
 .chart-bar.neg { background: var(--neg); border-radius: 0 0 4px 4px; }
-.chart-bar.on { background: color-mix(in srgb, var(--pos) 65%, var(--surface)); }
-.chart-bar.neg.on { background: color-mix(in srgb, var(--neg) 65%, var(--surface)); }
+/* Toward white in both modes, since toward the dark surface would sink the column instead of lifting it. */
+.chart-bar.on { background: color-mix(in srgb, var(--pos) 70%, #fff); }
+.chart-bar.neg.on { background: color-mix(in srgb, var(--neg) 70%, #fff); }
 .chart-end { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--cat); box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
 .chart-wrap.with-axes { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; }
 .chart-axis-y { position: relative; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none; }
