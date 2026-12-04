@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Dashboard, Lang, Series } from '../data'
 import type { Range } from '../derive'
 import { chartMode, coversRange, formatChange, formatPrecise, formatValue, last, latestChange, rangeChange, windowed } from '../derive'
@@ -18,6 +18,7 @@ interface Props {
 
 export function Detail({ data, series: s, lang, t, range, onClose }: Props) {
   const card = useRef<HTMLElement>(null)
+  const [table, setTable] = useState(false)
   // A link such as #policy_rate opens a card that can sit far down the page.
   useEffect(() => {
     card.current?.scrollIntoView({ block: 'nearest' })
@@ -44,6 +45,20 @@ export function Detail({ data, series: s, lang, t, range, onClose }: Props) {
       <Chart key={range} points={pts} width={800} height={300} mode={chartMode(s)} axes unit={s.unit}
         label={`${s.name[lang]} ${formatChange(change)} ${span}. ${t.chartHint}`} format={(v) => formatPrecise(s, v)}
         formatDay={(d) => formatDay(s.frequency, d, lang)} />
+      <button className="chip table-toggle" aria-pressed={table} aria-controls={`table-${s.id}`}
+        onClick={() => setTable(!table)}>{t.showTable}</button>
+      {table && (
+        <div className="table-wrap" id={`table-${s.id}`} tabIndex={0} role="region" aria-label={`${s.name[lang]} · ${t.showTable}`}>
+          <table className="values">
+            <thead><tr><th scope="col">{t.tableDate}</th><th scope="col">{t.tableValue}</th></tr></thead>
+            <tbody>
+              {[...pts].reverse().map(([d, v]) => (
+                <tr key={d}><td>{formatDay(s.frequency, d, lang)}</td><td>{formatPrecise(s, v)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <dl className="statrow">
         <div className="stat"><dt>{t.latest}</dt><dd>{formatValue(s, last(s)[1])}</dd></div>
         <div className="stat"><dt>{t.lastMove}</dt><dd><DeltaArrow change={move} good={s.good} /> {formatChange(move)}</dd></div>

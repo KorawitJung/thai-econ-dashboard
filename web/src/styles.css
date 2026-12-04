@@ -296,6 +296,13 @@ svg.chart line.zero { stroke: var(--muted); }
 .detail .headline .num { font-size: 42px; letter-spacing: -1px; }
 .detail .chart { height: 300px; }
 .detail .chart-wrap { margin: 6px 0 18px; }
+.table-toggle { margin: 0 0 12px; }
+.table-wrap { max-height: 320px; overflow: auto; margin: 0 0 14px; border: 1px solid var(--border); border-radius: 12px; }
+table.values { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+table.values th { position: sticky; top: 0; background: var(--surface-2); text-align: left; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+table.values th, table.values td { padding: 7px 14px; border-bottom: 1px solid var(--border); }
+table.values tr:last-child td { border-bottom: 0; }
+table.values th:last-child, table.values td:last-child { text-align: right; }
 .statrow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
 .stat { padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
 .stat dt { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
