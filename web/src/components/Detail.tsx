@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
 import type { Dashboard, Lang, Series } from '../data'
 import type { Range } from '../derive'
-import { coversRange, direction, formatChange, formatValue, last, latestChange, rangeChange, windowed } from '../derive'
+import { coversRange, direction, formatChange, formatPrecise, formatValue, last, latestChange, rangeChange, windowed } from '../derive'
 import type { Strings } from '../i18n'
-import { formatDate } from '../i18n'
+import { formatDate, formatDay } from '../i18n'
 import { Chart } from './Chart'
 
 interface Props {
@@ -40,8 +40,9 @@ export function Detail({ data, series: s, lang, t, range, onClose }: Props) {
         <span className="num">{formatValue(s, last(s)[1])}</span>
         <span className={`pill ${direction(change)}`}>{formatChange(change)} {span}</span>
       </p>
-      <Chart points={pts} width={800} height={300} stepped={s.frequency === 'event'}
-        label={`${s.name[lang]} ${formatChange(change)} ${span}`} />
+      <Chart key={range} points={pts} width={800} height={300} stepped={s.frequency === 'event'} axes
+        label={`${s.name[lang]} ${formatChange(change)} ${span}. ${t.chartHint}`} format={(v) => formatPrecise(s, v)}
+        formatDay={(d) => formatDay(s.frequency, d, lang)} />
       <dl className="statrow">
         <div className="stat"><dt>{t.latest}</dt><dd>{formatValue(s, last(s)[1])}</dd></div>
         <div className="stat"><dt>{t.lastMove}</dt><dd className={`fg-${direction(move)}`}>{formatChange(move)}</dd></div>
@@ -55,7 +56,7 @@ export function Detail({ data, series: s, lang, t, range, onClose }: Props) {
         </section>
       )}
       <p className="source">
-        {t.asOf} {formatDate(last(s)[0], lang)} · {data.source === 'sample' ? t.sampleSource : `${t.sourceLabel} ${s.source[lang]}`}
+        {t.asOf} {formatDay(s.frequency, last(s)[0], lang)} · {data.source === 'sample' ? t.sampleSource : `${t.sourceLabel} ${s.source[lang]}`}
         {s.meeting && data.source !== 'sample' && ` · ${t.meetingSource}`}
       </p>
     </article>

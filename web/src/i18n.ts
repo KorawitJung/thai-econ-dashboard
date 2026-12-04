@@ -1,4 +1,4 @@
-import type { Lang } from './data'
+import type { Frequency, Lang } from './data'
 
 export const STRINGS = {
   th: {
@@ -30,6 +30,7 @@ export const STRINGS = {
     refresh: 'โหลดข้อมูลใหม่',
     theme: 'โหมดมืด',
     close: 'ปิด',
+    chartHint: 'ชี้หรือแตะกราฟ หรือกดลูกศรซ้ายขวา เพื่อดูค่าแต่ละจุด',
     none: 'ไม่พบตัวชี้วัด',
     loading: 'กำลังโหลด…',
     failed: 'โหลดข้อมูลไม่สำเร็จ',
@@ -65,6 +66,7 @@ export const STRINGS = {
     refresh: 'Reload the data',
     theme: 'Dark mode',
     close: 'Close',
+    chartHint: 'Point at or tap the chart, or press the left and right arrows, to read each value',
     none: 'No indicator found',
     loading: 'Loading…',
     failed: 'Could not load the data',
@@ -87,6 +89,16 @@ export function formatDate(day: string, lang: Lang): string {
   return new Intl.DateTimeFormat(locale(lang), {
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
   }).format(new Date(`${day}T00:00:00Z`))
+}
+
+/** A monthly value is dated the first of its month, so it is named by the month alone. */
+export function formatMonth(day: string, lang: Lang): string {
+  return new Intl.DateTimeFormat(locale(lang), { month: 'short', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(`${day}T00:00:00Z`))
+}
+
+export function formatDay(frequency: Frequency, day: string, lang: Lang): string {
+  return frequency === 'monthly' ? formatMonth(day, lang) : formatDate(day, lang)
 }
 
 /** The day the data speaks for, spelled out under the title in the top bar. */

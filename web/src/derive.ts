@@ -66,6 +66,13 @@ export interface Geometry {
   line: string
   area: string
   baseY: number
+  /** One [x, y] per data point, in chart units, for marking the point a reader is looking at. */
+  marks: [number, number][]
+  lo: number
+  hi: number
+  /** Where the lowest and highest values sit, for the axis labels of the large chart. */
+  loY: number
+  hiY: number
 }
 
 /** SVG coordinates for points placed by date. `stepped` draws a decision series as flat runs between decisions. */
@@ -86,11 +93,38 @@ export function geometry(pts: Point[], w: number, h: number, pad: number, steppe
   })
   const line = xy.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ')
   const area = `${line} ${xy.at(-1)![0].toFixed(1)},${h} ${xy[0]![0].toFixed(1)},${h}`
-  return { line, area, baseY: y(pts[0]![1]) }
+  const marks = pts.map(([d, v]): [number, number] => [x(d), y(v)])
+  return { line, area, baseY: y(pts[0]![1]), marks, lo, hi, loY: y(lo), hiY: y(hi) }
+}
+
+/**
+ * The point a pointer at `fraction` of the plot's width points at, where 0 is the first date and 1 the last.
+ * A decision series answers with the decision in force on that date, since the rate holds until the next one.
+ */
+export function pointIndexAt(pts: Point[], fraction: number, stepped: boolean): number {
+  const t0 = time(pts[0]![0])
+  const t = t0 + Math.min(1, Math.max(0, fraction)) * (time(pts[pts.length - 1]![0]) - t0)
+  if (stepped) {
+    let i = 0
+    while (i + 1 < pts.length && time(pts[i + 1]![0]) <= t) i++
+    return i
+  }
+  let best = 0
+  for (let i = 1; i < pts.length; i++) {
+    if (Math.abs(time(pts[i]![0]) - t) < Math.abs(time(pts[best]![0]) - t)) best = i
+  }
+  return best
 }
 
 export function formatValue(s: Series, v: number): string {
   return v.toFixed(s.decimals) + s.unit
+}
+
+/** A value with every digit the data file keeps (two past the card's), dropping trailing zeros down to the card's. */
+export function formatPrecise(s: Series, v: number): string {
+  const full = v.toFixed(s.decimals + 2)
+  const keep = full.length - 2
+  return full.slice(0, keep) + full.slice(keep).replace(/0+$/, '') + s.unit
 }
 
 export function formatChange(c: Change, decimals = 2): string {
