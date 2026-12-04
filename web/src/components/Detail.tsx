@@ -3,7 +3,7 @@ import type { Dashboard, Lang, Series } from '../data'
 import type { Range } from '../derive'
 import { chartMode, coversRange, formatChange, formatPrecise, formatValue, last, latestChange, rangeChange, windowed } from '../derive'
 import type { Strings } from '../i18n'
-import { formatDate, formatDay } from '../i18n'
+import { formatDate, formatDay, formatTimeTick } from '../i18n'
 import { Chart } from './Chart'
 import { DeltaArrow, DeltaPill } from './Delta'
 
@@ -29,7 +29,7 @@ export function Detail({ data, series: s, lang, t, range, onClose }: Props) {
   const move = latestChange(s)
   const values = pts.map(([, v]) => v)
   const group = data.groups.find((g) => g.id === s.group)
-  const span = coversRange(s, pts, range) ? `${t.over} ${range}` : `${t.since} ${formatDate(pts[0]![0], lang)}`
+  const span = coversRange(s, pts, range) ? `${t.over} ${range}` : `${t.since} ${formatDay(s.frequency, pts[0]![0], lang)}`
   return (
     <article className={`card detail tint-${s.group}`} ref={card} aria-labelledby={`detail-${s.id}`}>
       <button className="icon-btn close" aria-label={t.close} onClick={onClose}>
@@ -44,7 +44,8 @@ export function Detail({ data, series: s, lang, t, range, onClose }: Props) {
       </p>
       <Chart key={range} points={pts} width={800} height={300} mode={chartMode(s)} axes unit={s.unit}
         label={`${s.name[lang]} ${formatChange(change)} ${span}. ${t.chartHint}`} format={(v) => formatPrecise(s, v)}
-        formatDay={(d) => formatDay(s.frequency, d, lang)} />
+        formatDay={(d) => formatDay(s.frequency, d, lang)} formatTimeTick={(d, u) => formatTimeTick(d, u, lang)}
+        finestTick={s.frequency === 'monthly' ? 'month' : 'day'} />
       <button className="chip table-toggle" aria-pressed={table} aria-controls={`table-${s.id}`}
         onClick={() => setTable(!table)}>{t.showTable}</button>
       {table && (

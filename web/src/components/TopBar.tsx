@@ -3,7 +3,7 @@ import type { Lang } from '../data'
 import type { Range } from '../derive'
 import { RANGES } from '../derive'
 import type { Strings } from '../i18n'
-import { formatLongDate } from '../i18n'
+import { RANGE_NAMES, formatLongDate } from '../i18n'
 
 export type Theme = 'light' | 'dark'
 
@@ -56,7 +56,8 @@ export function TopBar({ t, lang, generated, range, onRange, query, onQuery, the
         <div className="actions">
           <div className="segmented" role="group" aria-label={t.range}>
             {(Object.keys(RANGES) as Range[]).map((r) => (
-              <button key={r} aria-pressed={r === range} onClick={() => onRange(r)}>{r}</button>
+              <button key={r} aria-pressed={r === range} aria-label={RANGE_NAMES[lang][r]} title={RANGE_NAMES[lang][r]}
+                onClick={() => onRange(r)}>{r}</button>
             ))}
           </div>
           <button className="icon-btn" aria-label={t.refresh} onClick={onRefresh}>
