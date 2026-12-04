@@ -220,6 +220,33 @@ button { cursor: pointer; }
 svg.chart { display: block; width: 100%; overflow: visible; }
 svg.chart polyline { fill: none; stroke: var(--cat); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 svg.chart polygon { fill: var(--cat); opacity: .12; }
+svg.chart line.grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+/* Above the tile's stretched open button, so pointing at the chart reads values instead of opening the card. */
+.chart-wrap { position: relative; touch-action: pan-y; cursor: crosshair; border-radius: 8px; -webkit-tap-highlight-color: transparent; }
+.chart-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+/* Marks are placed in percent of the plot alone, so the date row under the large chart cannot shift them. */
+.chart-plot { position: relative; }
+.chart-cursor { position: absolute; top: 0; height: 100%; border-left: 1px dashed var(--muted); pointer-events: none; }
+.chart-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--cat); box-shadow: 0 0 0 3px var(--surface); pointer-events: none; }
+.chart-tip {
+  position: absolute; top: 0; z-index: 2; transform: translate(-50%, calc(-100% - 6px));
+  display: flex; flex-direction: column; align-items: center; padding: 4px 9px; border-radius: 8px;
+  background: var(--text); color: var(--bg); box-shadow: var(--shadow); white-space: nowrap; pointer-events: none;
+  font-size: 11.5px; line-height: 1.35;
+}
+.chart-tip.start { transform: translate(-6px, calc(-100% - 6px)); align-items: flex-start; }
+.chart-tip.end { transform: translate(calc(-100% + 6px), calc(-100% - 6px)); align-items: flex-end; }
+.chart-tip b { font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.chart-axis-y {
+  position: absolute; left: 0; padding: 0 5px; border-radius: 4px; pointer-events: none;
+  font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+}
+/* The high label hangs under its line and the low one sits on its line, so neither leaves the plot or covers a date. */
+.chart-axis-y.hi { transform: translateY(2px); }
+.chart-axis-y.lo { transform: translateY(calc(-100% - 2px)); }
+.chart-axis-x { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: var(--muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* grid */
 .group-head { display: flex; align-items: baseline; gap: 10px; margin: 26px 2px 12px; }
@@ -237,6 +264,7 @@ svg.chart polygon { fill: var(--cat); opacity: .12; }
 .tile .val { margin: 0; display: flex; align-items: baseline; gap: 8px; }
 .tile .val .num { font-size: 26px; }
 .tile .chart { height: 70px; }
+.tile .chart-wrap { z-index: 1; }
 .tile .foot { margin: 0; font-size: 11.5px; color: var(--muted); }
 
 /* expanded card */
@@ -246,7 +274,8 @@ svg.chart polygon { fill: var(--cat); opacity: .12; }
 .detail .muted { margin: 0; }
 .detail .headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; margin: 14px 0 12px; }
 .detail .headline .num { font-size: 42px; letter-spacing: -1px; }
-.detail .chart { height: 300px; margin: 6px 0 18px; }
+.detail .chart { height: 300px; }
+.detail .chart-wrap { margin: 6px 0 18px; }
 .statrow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
 .stat { padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
 .stat dt { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }

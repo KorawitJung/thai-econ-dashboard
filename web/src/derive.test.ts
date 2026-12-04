@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Point, Series } from './data'
 import { DataError, parseDashboard } from './data'
-import { coversRange, direction, filterSeries, formatChange, geometry, latestChange, windowed } from './derive'
+import { coversRange, direction, filterSeries, formatChange, formatPrecise, geometry, latestChange, pointIndexAt, windowed } from './derive'
+import { formatMonth } from './i18n'
 
 const base = { group: 'fx', name: { th: 'ก', en: 'A' }, sub: { th: 'ข', en: 'B' }, source: { th: 'ค', en: 'C' }, decimals: 2 }
 const mk = (over: Partial<Series> & { points: Point[] }): Series =>
@@ -69,6 +70,48 @@ describe('coversRange', () => {
   it('counts a monthly series with three full years as covering 3Y', () => {
     const cpi = mk({ frequency: 'monthly', points: monthly(1, 46) })
     expect(coversRange(cpi, windowed(cpi, '3Y'), '3Y')).toBe(true)
+  })
+})
+
+describe('pointIndexAt', () => {
+  const daily: Point[] = [['2026-01-01', 1], ['2026-01-02', 2], ['2026-01-11', 3]]
+
+  it('picks the point nearest in time to where the pointer is', () => {
+    expect(pointIndexAt(daily, 0.08, false)).toBe(1)
+    expect(pointIndexAt(daily, 0.6, false)).toBe(2)
+  })
+
+  it('keeps the pointer on the chart when it runs past either end', () => {
+    expect(pointIndexAt(daily, -0.4, false)).toBe(0)
+    expect(pointIndexAt(daily, 1.7, false)).toBe(2)
+  })
+
+  it('reads a decision series as the rate in force, not the next decision', () => {
+    const rate: Point[] = [['2026-01-01', 1.25], ['2026-02-01', 1.0], ['2026-12-31', 1.0]]
+    expect(pointIndexAt(rate, 0.09, true)).toBe(1)
+    expect(pointIndexAt(rate, 0.08, true)).toBe(0)
+  })
+})
+
+describe('geometry marks', () => {
+  it('gives one mark per data point, at its place on the chart', () => {
+    const g = geometry([['2026-01-01', 1], ['2026-01-11', 3]], 100, 50, 0, true)
+    expect(g.marks).toEqual([[0, 50], [100, 0]])
+  })
+})
+
+describe('formatPrecise', () => {
+  it('shows a value with every digit the data file keeps, and no padding zeros past the card decimals', () => {
+    expect(formatPrecise(mk({ points: [], decimals: 2 }), 33.6464)).toBe('33.6464')
+    expect(formatPrecise(mk({ points: [], decimals: 1 }), 162.35)).toBe('162.35')
+    expect(formatPrecise(mk({ points: [], decimals: 2, unit: '%' }), 1)).toBe('1.00%')
+  })
+})
+
+describe('formatMonth', () => {
+  it('names a monthly value by its month, without a day it never had', () => {
+    expect(formatMonth('2026-09-01', 'en')).toMatch(/^Sept? 2026$/)
+    expect(formatMonth('2026-09-01', 'th')).toMatch(/ก\.ย\. 2569/)
   })
 })
 
