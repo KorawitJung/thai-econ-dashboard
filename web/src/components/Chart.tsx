@@ -1,10 +1,12 @@
 import type { KeyboardEvent, PointerEvent } from 'react'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { Point } from '../data'
-import type { ChartMode } from '../derive'
-import { dataDomain, formatTick, geometry, niceTicks, pointIndexAt } from '../derive'
+import type { ChartMode, TickUnit } from '../derive'
+import { dataDomain, formatTick, geometry, niceTicks, pointIndexAt, timeTicks } from '../derive'
 
 const PAD = 3
+/** Room each x label needs, so a wide chart labels more dates than a phone. */
+const X_LABEL_PX = 64
 
 interface Props {
   points: Point[]
@@ -20,16 +22,30 @@ interface Props {
   axes?: boolean
   /** Unit after each y tick. */
   unit?: string
+  formatTimeTick?: (day: string, unit: TickUnit) => string
+  /** The finest calendar step to label: months for a monthly series. */
+  finestTick?: TickUnit
 }
 
 const pct = (part: number, whole: number) => `${(part / whole) * 100}%`
 
-export function Chart({ points, width, height, mode, label, format, formatDay, axes = false, unit = '' }: Props) {
+export function Chart({ points, width, height, mode, label, format, formatDay, axes = false, unit = '', formatTimeTick, finestTick = 'day' }: Props) {
   const data = dataDomain(points, mode)
-  const ticks = axes ? niceTicks(data.lo, data.hi) : null
+  const ticks = axes ? niceTicks(data.lo, data.hi, 9, 4) : null
   const domain = ticks ? { lo: ticks.values[0]!, hi: ticks.values.at(-1)! } : data
   const g = geometry(points, width, height, PAD, mode, domain)
   const plot = useRef<HTMLDivElement>(null)
+  const [plotWidth, setPlotWidth] = useState(0)
+  useLayoutEffect(() => {
+    if (!axes || !plot.current) return
+    setPlotWidth(plot.current.getBoundingClientRect().width)
+    const watch = new ResizeObserver(([entry]) => setPlotWidth(entry!.contentRect.width))
+    watch.observe(plot.current)
+    return () => watch.disconnect()
+  }, [axes])
+  const xTicks = axes && plotWidth > 0
+    ? timeTicks(points[0]![0], points[points.length - 1]![0], Math.min(12, Math.max(2, Math.floor(plotWidth / X_LABEL_PX))), finestTick)
+    : null
   const [picked, setPicked] = useState<number | null>(null)
   const active = picked !== null && picked < points.length ? picked : null
 
@@ -66,6 +82,7 @@ export function Chart({ points, width, height, mode, label, format, formatDay, a
       <div className="chart-plot" ref={plot}>
         <svg className="chart" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
           {ticks?.values.map((v) => <line key={v} className="grid" x1={0} x2={width} y1={g.y(v)} y2={g.y(v)} />)}
+          {xTicks?.days.map((d) => <line key={d} className="grid" x1={g.x(d)} x2={g.x(d)} y1={0} y2={height} />)}
           {g.zeroY !== null && <line className="zero" x1={0} x2={width} y1={g.zeroY} y2={g.zeroY} />}
           {mode !== 'bars' && <polyline points={g.line} />}
         </svg>
@@ -89,10 +106,16 @@ export function Chart({ points, width, height, mode, label, format, formatDay, a
         )}
       </div>
       <span className="sr-only" aria-live="polite">{point ? `${formatDay(point[0])} ${format(point[1])}` : ''}</span>
-      {axes && (
+      {xTicks && (
         <div className="chart-axis-x" aria-hidden="true">
-          <span>{formatDay(points[0]![0])}</span>
-          <span>{formatDay(points[points.length - 1]![0])}</span>
+          {xTicks.days.map((d) => {
+            const at = g.x(d) / width
+            return (
+              <span key={d} className={at < 0.06 ? 'start' : at > 0.94 ? 'end' : undefined} style={{ left: pct(g.x(d), width) }}>
+                {formatTimeTick ? formatTimeTick(d, xTicks.unit) : formatDay(d)}
+              </span>
+            )
+          })}
         </div>
       )}
     </div>

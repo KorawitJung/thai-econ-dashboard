@@ -1,6 +1,6 @@
 import type { ChangeKind, Good, Point, Series } from './data'
 
-export const RANGES = { '6M': 182, '1Y': 365, '3Y': 1095 } as const
+export const RANGES = { '1D': 1, '1W': 7, '1M': 30, '6M': 182, '1Y': 365, '3Y': 1095 } as const
 export type Range = keyof typeof RANGES
 
 const DAY = 86_400_000
@@ -48,7 +48,10 @@ const SLACK_DAYS = { daily: 7, monthly: 31, event: 0 } as const
 
 /** False when the series starts after the range does, so "over 3Y" would claim more history than there is. */
 export function coversRange(s: Series, pts: Point[], range: Range): boolean {
-  return time(pts[0]![0]) - time(shift(last(s)[0], RANGES[range])) <= SLACK_DAYS[s.frequency] * DAY
+  // A range shorter than the data's spacing falls back to the last two points, which can start well
+  // before the cutoff (a monthly series at 1W), so distance either side counts, scaled to the range.
+  const slack = Math.min(SLACK_DAYS[s.frequency], RANGES[range] / 2) * DAY
+  return Math.abs(time(pts[0]![0]) - time(shift(last(s)[0], RANGES[range]))) <= slack
 }
 
 /** The indicators a chip and a search box leave on the page. 'all' keeps every group. */
@@ -88,7 +91,7 @@ function decimalsOf(step: number): number {
  * Round axis values that cover lo..hi: a step of 1, 2, 2.5 or 5 x 10^n giving 3 to maxTicks ticks.
  * Of those, the one that wastes the least height wins, then the finer one, so 2.00 to 2.50 reads in quarters.
  */
-export function niceTicks(lo: number, hi: number, maxTicks = 5): Ticks {
+export function niceTicks(lo: number, hi: number, maxTicks = 5, minTicks = 3): Ticks {
   if (hi < lo) [lo, hi] = [hi, lo]
   if (hi - lo < EPS) {
     // A flat series has no range of its own, so give it a band around its value.
@@ -97,18 +100,21 @@ export function niceTicks(lo: number, hi: number, maxTicks = 5): Ticks {
     hi += half
   }
   const base = 10 ** Math.floor(Math.log10((hi - lo) / maxTicks))
-  let best: { step: number; first: number; last: number } | null = null
+  const fits: { step: number; first: number; last: number; span: number; n: number }[] = []
   for (const magnitude of [base, base * 10, base * 100]) {
     for (const m of MANTISSAS) {
       const step = m * magnitude
       const first = Math.floor(lo / step + EPS)
       const last = Math.ceil(hi / step - EPS)
       const n = last - first + 1
-      if (n > maxTicks || n < 3) continue
-      if (!best || (last - first) * step < (best.last - best.first) * best.step - EPS) best = { step, first, last }
+      if (n <= maxTicks && n >= minTicks) fits.push({ step, first, last, span: (last - first) * step, n })
     }
   }
-  if (!best) throw new Error(`no round ticks for ${lo}..${hi}`)
+  if (fits.length === 0) throw new Error(`no round ticks for ${lo}..${hi}`)
+  // Label as many values as fit, as long as the axis spans at most 10% more than the tightest fit;
+  // past that, extra labels cost the line its height. Among equals, the finer step wins.
+  const tightest = Math.min(...fits.map((f) => f.span))
+  const best = fits.filter((f) => f.span <= tightest * 1.1 + EPS).sort((a, b) => b.n - a.n || a.step - b.step)[0]!
   const decimals = decimalsOf(best.step)
   const values = []
   for (let i = best.first; i <= best.last; i++) values.push(Number((i * best.step).toFixed(decimals)) || 0)
@@ -151,6 +157,8 @@ export interface Geometry {
   /** Where zero sits when the domain runs from below it to above it, else null. */
   zeroY: number | null
   y: (v: number) => number
+  /** Where a date sits across the plot: by time on a line, at its column's centre on a column chart. */
+  x: (day: string) => number
 }
 
 /**
@@ -171,7 +179,14 @@ export function geometry(pts: Point[], w: number, h: number, pad: number, mode: 
       const top = y(v)
       return { x: pad + (i + 0.5) * slot, slot, top: Math.min(top, base), bottom: Math.max(top, base), negative: v < 0 }
     })
-    return { line: '', bars, marks: bars.map((b, i) => [b.x, y(pts[i]![1])]), zeroY, y }
+    const t0 = time(pts[0]![0])
+    const tSpan = time(pts[pts.length - 1]![0]) - t0 || 1
+    const x = (d: string) => {
+      const i = pts.findIndex(([day]) => day === d)
+      if (i >= 0) return bars[i]!.x
+      return bars[0]!.x + ((time(d) - t0) / tSpan) * (bars[bars.length - 1]!.x - bars[0]!.x)
+    }
+    return { line: '', bars, marks: bars.map((b, i) => [b.x, y(pts[i]![1])]), zeroY, y, x }
   }
   const t0 = time(pts[0]![0])
   const span = time(pts[pts.length - 1]![0]) - t0 || 1
@@ -183,7 +198,60 @@ export function geometry(pts: Point[], w: number, h: number, pad: number, mode: 
   })
   const line = xy.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ')
   const marks = pts.map(([d, v]): [number, number] => [x(d), y(v)])
-  return { line, bars: [], marks, zeroY, y }
+  return { line, bars: [], marks, zeroY, y, x }
+}
+
+export type TickUnit = 'day' | 'month' | 'year'
+export interface TimeTicks {
+  days: string[]
+  /** How a tick is named: a day and month, a month and year, or a year. */
+  unit: TickUnit
+}
+
+const iso = (t: number) => new Date(t).toISOString().slice(0, 10)
+
+function everyDays(first: string, last: string, k: number, start = time(first)): string[] {
+  const out = []
+  for (let t = start; t <= time(last); t += k * DAY) out.push(iso(t))
+  return out
+}
+
+function mondays(first: string, last: string, k: number): string[] {
+  const t = time(first)
+  return everyDays(first, last, 7 * k, t + ((8 - new Date(t).getUTCDay()) % 7) * DAY)
+}
+
+function monthStarts(first: string, last: string, k: number): string[] {
+  const out = []
+  let [y, m] = first.split('-').map(Number) as [number, number]
+  for (;;) {
+    const d = `${y}-${String(m).padStart(2, '0')}-01`
+    if (d > last) return out
+    if (d >= first && (m - 1) % k === 0) out.push(d)
+    if (++m > 12) { m = 1; y++ }
+  }
+}
+
+/** Calendar steps from finest to coarsest. Months and years start in January so labels line up across charts. */
+const CALENDAR: { unit: TickUnit; days: (first: string, last: string) => string[] }[] = [
+  { unit: 'day', days: (a, b) => everyDays(a, b, 1) },
+  { unit: 'day', days: (a, b) => everyDays(a, b, 2) },
+  { unit: 'day', days: (a, b) => mondays(a, b, 1) },
+  { unit: 'day', days: (a, b) => mondays(a, b, 2) },
+  ...[1, 2, 3, 6].map((k) => ({ unit: 'month' as const, days: (a: string, b: string) => monthStarts(a, b, k) })),
+  { unit: 'year', days: (a, b) => monthStarts(a, b, 12) },
+]
+
+/**
+ * Round calendar dates to label along the x axis: the finest step that gives at least two and at most `maxTicks`.
+ * A monthly series starts at month steps, since day or week labels would suggest data it does not have.
+ */
+export function timeTicks(first: string, last: string, maxTicks: number, finest: TickUnit = 'day'): TimeTicks {
+  for (const step of CALENDAR.filter((c) => c.unit !== 'day' || finest === 'day')) {
+    const days = step.days(first, last)
+    if (days.length >= 2 && days.length <= maxTicks) return { days, unit: step.unit }
+  }
+  return { days: [first, last], unit: finest }
 }
 
 /**

@@ -1,4 +1,5 @@
 import type { Frequency, Lang } from './data'
+import type { Range, TickUnit } from './derive'
 
 export const STRINGS = {
   th: {
@@ -99,6 +100,22 @@ export function formatDate(day: string, lang: Lang): string {
   return new Intl.DateTimeFormat(locale(lang), {
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
   }).format(new Date(`${day}T00:00:00Z`))
+}
+
+/** Spoken and hover names for the range buttons, which show the short codes to fit a phone. */
+export const RANGE_NAMES: Record<Lang, Record<Range, string>> = {
+  th: { '1D': '1 วัน', '1W': '1 สัปดาห์', '1M': '1 เดือน', '6M': '6 เดือน', '1Y': '1 ปี', '3Y': '3 ปี' },
+  en: { '1D': '1 day', '1W': '1 week', '1M': '1 month', '6M': '6 months', '1Y': '1 year', '3Y': '3 years' },
+}
+
+/** An x-axis tick: a day and month, a month and two-digit year, or a year. */
+export function formatTimeTick(day: string, unit: TickUnit, lang: Lang): string {
+  const parts: Intl.DateTimeFormatOptions = unit === 'day' ? { day: 'numeric', month: 'short' }
+    : unit === 'month' ? { month: 'short', year: '2-digit' } : { year: 'numeric' }
+  const format = new Intl.DateTimeFormat(locale(lang), { ...parts, timeZone: 'UTC' })
+  const date = new Date(`${day}T00:00:00Z`)
+  // Thai spells a lone year "พ.ศ. 2569"; the number alone is enough under an axis.
+  return unit === 'year' ? format.formatToParts(date).find((p) => p.type === 'year')!.value : format.format(date)
 }
 
 /** A monthly value is dated the first of its month, so it is named by the month alone. */

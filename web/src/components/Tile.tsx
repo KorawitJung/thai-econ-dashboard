@@ -2,7 +2,7 @@ import type { Lang, Series } from '../data'
 import type { Range } from '../derive'
 import { chartMode, coversRange, formatPrecise, formatValue, last, rangeChange, windowed } from '../derive'
 import type { Strings } from '../i18n'
-import { formatDay, formatMonth } from '../i18n'
+import { formatDay } from '../i18n'
 import { Chart } from './Chart'
 import { DeltaPill } from './Delta'
 
@@ -17,7 +17,7 @@ interface Props {
 export function Tile({ series: s, lang, t, range, onOpen }: Props) {
   const pts = windowed(s, range)
   const change = rangeChange(s, pts)
-  const period = coversRange(s, pts, range) ? range : `${t.since} ${formatMonth(pts[0]![0], lang)}`
+  const period = coversRange(s, pts, range) ? range : `${t.since} ${formatDay(s.frequency, pts[0]![0], lang)}`
   return (
     <article className={`card tile tint-${s.group}`}>
       <h4><button className="tile-open" onClick={() => onOpen(s.id)}>{s.name[lang]}</button></h4>
