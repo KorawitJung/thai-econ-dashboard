@@ -40,7 +40,7 @@ export function Detail({ data, series: s, lang, t, range, onClose }: Props) {
       <p className="muted">{s.sub[lang]}</p>
       <p className="headline">
         <span className="num">{formatValue(s, last(s)[1])}</span>
-        <DeltaPill change={change} good={s.good} period={span} />
+        <DeltaPill change={change} good={s.good} period={span} t={t} />
       </p>
       <Chart key={range} points={pts} width={800} height={300} mode={chartMode(s)} axes unit={s.unit}
         label={`${s.name[lang]} ${formatChange(change)} ${span}. ${t.chartHint}`} format={(v) => formatPrecise(s, v)}
@@ -61,7 +61,7 @@ export function Detail({ data, series: s, lang, t, range, onClose }: Props) {
       )}
       <dl className="statrow">
         <div className="stat"><dt>{t.latest}</dt><dd>{formatValue(s, last(s)[1])}</dd></div>
-        <div className="stat"><dt>{t.lastMove}</dt><dd><DeltaArrow change={move} good={s.good} /> {formatChange(move)}</dd></div>
+        <div className="stat"><dt>{t.lastMove}</dt><dd><DeltaArrow change={move} good={s.good} t={t} /> {formatChange(move)}</dd></div>
         <div className="stat"><dt>{t.high}</dt><dd>{formatValue(s, Math.max(...values))}</dd></div>
         <div className="stat"><dt>{t.low}</dt><dd>{formatValue(s, Math.min(...values))}</dd></div>
       </dl>

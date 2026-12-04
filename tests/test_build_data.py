@@ -52,6 +52,8 @@ def test_sample_writes_every_series_in_the_shape_the_app_reads(tmp_path):
         assert s["change"] in {"pct", "diff"}
         assert s["good"] in {"up", "down", None}
         assert s["chart"] in {"line", "bars"}
+        if s["change"] == "pct":
+            assert min(v for _, v in s["points"]) > 0, f"{s['id']} moves by percent, so sample values stay above zero"
 
 
 def test_the_data_file_carries_each_series_polarity_and_chart_form(tmp_path):

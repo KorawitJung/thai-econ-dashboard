@@ -24,7 +24,7 @@ export function Tile({ series: s, lang, t, range, onOpen }: Props) {
       <p className="sub">{s.sub[lang]}</p>
       <p className="val">
         <span className="num">{formatValue(s, last(s)[1])}</span>
-        <DeltaPill change={change} good={s.good} period={period} />
+        <DeltaPill change={change} good={s.good} period={period} t={t} />
       </p>
       <Chart key={range} points={pts} width={300} height={70} mode={chartMode(s)}
         label={`${s.name[lang]}. ${t.chartHint}`} format={(v) => formatPrecise(s, v)}
