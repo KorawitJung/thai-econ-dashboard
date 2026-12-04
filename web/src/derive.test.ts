@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Point, Series } from './data'
 import { DataError, parseDashboard } from './data'
-import { chartMode, coversRange, direction, filterSeries, formatChange, formatPrecise, formatTick, geometry, latestChange, niceTicks, pointIndexAt, windowed } from './derive'
+import { chartMode, coversRange, deltaTone, direction, filterSeries, formatChange, formatPrecise, formatTick, geometry, latestChange, niceTicks, pointIndexAt, windowed } from './derive'
 import { formatMonth } from './i18n'
 
 const base = { group: 'fx', name: { th: 'ก', en: 'A' }, sub: { th: 'ข', en: 'B' }, source: { th: 'ค', en: 'C' }, decimals: 2 }
@@ -36,6 +36,30 @@ describe('latestChange', () => {
 
   it('calls a change that rounds to zero flat', () => {
     expect(direction({ value: 0.001, kind: 'pct' })).toBe('flat')
+  })
+})
+
+describe('deltaTone', () => {
+  const up = { value: 0.3, kind: 'diff' } as const
+  const down = { value: -0.3, kind: 'diff' } as const
+
+  it('calls a rise good where up is good news and bad where down is', () => {
+    expect(deltaTone(up, 'up')).toBe('good')
+    expect(deltaTone(up, 'down')).toBe('bad')
+  })
+
+  it('calls a fall good where down is good news, so falling unemployment is good', () => {
+    expect(deltaTone(down, 'down')).toBe('good')
+    expect(deltaTone(down, 'up')).toBe('bad')
+  })
+
+  it('makes no judgment on a series with no polarity, such as an exchange rate', () => {
+    expect(deltaTone(up, null)).toBe('neutral')
+    expect(deltaTone(down, null)).toBe('neutral')
+  })
+
+  it('calls a move that rounds to zero neutral whatever the polarity', () => {
+    expect(deltaTone({ value: 0.001, kind: 'pct' }, 'up')).toBe('neutral')
   })
 })
 

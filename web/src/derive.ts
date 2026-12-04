@@ -1,4 +1,4 @@
-import type { ChangeKind, Point, Series } from './data'
+import type { ChangeKind, Good, Point, Series } from './data'
 
 export const RANGES = { '6M': 182, '1Y': 365, '3Y': 1095 } as const
 export type Range = keyof typeof RANGES
@@ -227,4 +227,13 @@ export function formatChange(c: Change, decimals = 2): string {
 export function direction(c: Change): 'up' | 'down' | 'flat' {
   const shown = Number(Math.abs(c.value).toFixed(2))
   return shown === 0 ? 'flat' : c.value > 0 ? 'up' : 'down'
+}
+
+export const ARROWS = { up: '▲', down: '▼', flat: '▬' } as const
+
+/** Whether a move is good news, bad news, or neither. Color follows this, not the direction alone. */
+export function deltaTone(c: Change, good: Good): 'good' | 'bad' | 'neutral' {
+  const d = direction(c)
+  if (good === null || d === 'flat') return 'neutral'
+  return d === good ? 'good' : 'bad'
 }
