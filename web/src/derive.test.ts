@@ -6,7 +6,7 @@ import { formatMonth } from './i18n'
 
 const base = { group: 'fx', name: { th: 'ก', en: 'A' }, sub: { th: 'ข', en: 'B' }, source: { th: 'ค', en: 'C' }, decimals: 2 }
 const mk = (over: Partial<Series> & { points: Point[] }): Series =>
-  ({ id: 'x', unit: '', frequency: 'daily', change: 'pct', ...base, ...over }) as Series
+  ({ id: 'x', unit: '', frequency: 'daily', change: 'pct', good: null, chart: 'line', ...base, ...over }) as Series
 
 describe('latestChange', () => {
   it('reports a level as a percent change', () => {
@@ -164,7 +164,7 @@ describe('parseDashboard', () => {
     generated: '2026-11-25T18:00:00+07:00', source: 'live',
     groups: [{ id: 'fx', name: { th: 'ค่าเงิน', en: 'FX' } }],
     summary: [{ group: 'fx', th: 'ค่าเงินบาทแข็งค่า', en: 'The baht strengthened' }],
-    series: [{ id: 'usd_thb', ...base, unit: '', frequency: 'daily', change: 'pct', points: [['2026-11-24', 32.7], ['2026-11-25', 32.74]] }],
+    series: [{ id: 'usd_thb', ...base, unit: '', frequency: 'daily', change: 'pct', good: null, chart: 'line', points: [['2026-11-24', 32.7], ['2026-11-25', 32.74]] }],
   }
 
   it('accepts the file build_data.py writes', () => {
@@ -203,6 +203,21 @@ describe('parseDashboard', () => {
     expect(() => parseDashboard(bad)).toThrow(new DataError('data.series[0].change "pp" is unknown'))
   })
 
+  it('keeps which way is good news and the chart form', () => {
+    const bars = { ...good, series: [{ ...good.series[0]!, good: 'up', chart: 'bars' }] }
+    expect(parseDashboard(bars).series[0]).toMatchObject({ good: 'up', chart: 'bars' })
+    expect(parseDashboard(good).series[0]).toMatchObject({ good: null, chart: 'line' })
+  })
+
+  it('rejects an unknown polarity or chart form, naming the field', () => {
+    const badGood = { ...good, series: [{ ...good.series[0]!, good: 'better' }] }
+    expect(() => parseDashboard(badGood)).toThrow(new DataError('data.series[0].good "better" is unknown'))
+    const { good: _, ...noGood } = good.series[0]!
+    expect(() => parseDashboard({ ...good, series: [noGood] })).toThrow(new DataError('data.series[0].good undefined is unknown'))
+    const badChart = { ...good, series: [{ ...good.series[0]!, chart: 'pie' }] }
+    expect(() => parseDashboard(badChart)).toThrow(new DataError('data.series[0].chart "pie" is unknown'))
+  })
+
   it('keeps the summary line of each group in both languages', () => {
     expect(parseDashboard(good).summary).toEqual([{ group: 'fx', th: 'ค่าเงินบาทแข็งค่า', en: 'The baht strengthened' }])
   })
@@ -229,7 +244,7 @@ describe('parseDashboard source', () => {
       generated: '2026-11-25T18:00:00+07:00', source: 'live',
       groups: [{ id: 'fx', name: { th: 'ค่าเงิน', en: 'FX' } }],
       summary: [],
-      series: [{ id: 'usd_thb', group: 'fx', name: { th: 'ก', en: 'A' }, sub: { th: 'ข', en: 'B' }, decimals: 2, unit: '', frequency: 'daily', change: 'pct', points: [['2026-11-24', 1], ['2026-11-25', 2]] }],
+      series: [{ id: 'usd_thb', group: 'fx', name: { th: 'ก', en: 'A' }, sub: { th: 'ข', en: 'B' }, decimals: 2, unit: '', frequency: 'daily', change: 'pct', good: null, chart: 'line', points: [['2026-11-24', 1], ['2026-11-25', 2]] }],
     }
     expect(() => parseDashboard(bad)).toThrow(new DataError('data.series[0].source is not an object'))
   })

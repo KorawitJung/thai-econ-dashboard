@@ -13,6 +13,8 @@ import sources
 
 Frequency = Literal["daily", "monthly", "event"]
 Change = Literal["pct", "diff"]  # pct: percent change of a level. diff: plain difference, for rates and balances.
+Good = Literal["up", "down"] | None  # which direction is good news. None: no judgment, as for exchange rates.
+Chart = Literal["line", "bars"]  # bars: a balance drawn as columns from zero.
 Fetch = Callable[[date, date], pd.DataFrame]  # returns columns: date, value
 
 
@@ -42,6 +44,8 @@ class Series:
     fetch: Fetch
     change: Change = "pct"
     meeting: Callable[[], bot_api.Meeting] | None = None  # event series: the latest decision meeting
+    good: Good = None
+    chart: Chart = "line"
 
 
 GROUPS = [
@@ -57,19 +61,21 @@ FX_SOURCE = Text("ธนาคารแห่งประเทศไทย อ�
 MONTHLY_MAX_AGE = 150
 
 
-def fx(id: str, currency: str, th: str, en: str, sub_th: str, sub_en: str) -> Series:
+def fx(id: str, currency: str, th: str, en: str, sub_th: str, sub_en: str, *, good: Good = None) -> Series:
     return Series(id, "fx", Text(th, en), Text(f"{sub_th} · รายวัน", f"{sub_en} · daily"), unit="", decimals=2,
-                  frequency="daily", max_age_days=7, source=FX_SOURCE, fetch=partial(bot_api.mid_rate, currency))
+                  frequency="daily", max_age_days=7, source=FX_SOURCE, fetch=partial(bot_api.mid_rate, currency),
+                  good=good)
 
 
 def stat(id: str, group: str, code: str, name: Text, sub: Text, *, unit: str = "", decimals: int = 1,
-         frequency: Frequency = "monthly", scale: float = 1.0, change: Change = "pct") -> Series:
+         frequency: Frequency = "monthly", scale: float = 1.0, change: Change = "pct", good: Good = None,
+         chart: Chart = "line") -> Series:
     return Series(id, group, name, sub, unit=unit, decimals=decimals, frequency=frequency,
                   max_age_days=7 if frequency == "daily" else MONTHLY_MAX_AGE,
                   source=Text(f"ธนาคารแห่งประเทศไทย ชุดข้อมูล {code}", f"Bank of Thailand, series {code}"),
                   fetch=partial(bot_api.statistic, code, scale=scale,
                                 chunk_days=bot_api.DAILY_CHUNK_DAYS if frequency == "daily" else None),
-                  change=change)
+                  change=change, good=good, chart=chart)
 
 
 SERIES = [
@@ -98,28 +104,31 @@ SERIES = [
            fetch=sources.bis_cpi_yoy),
 
     stat("consumption", "econ", "EIPCIM00063", Text("การบริโภคภาคเอกชน", "Private consumption"),
-         Text("ดัชนี ปรับฤดูกาล · รายเดือน", "index, seasonally adjusted · monthly")),
+         Text("ดัชนี ปรับฤดูกาล · รายเดือน", "index, seasonally adjusted · monthly"), good="up"),
     stat("investment", "econ", "EIPIIM00061", Text("การลงทุนภาคเอกชน", "Private investment"),
-         Text("ดัชนี ปรับฤดูกาล · รายเดือน", "index, seasonally adjusted · monthly")),
+         Text("ดัชนี ปรับฤดูกาล · รายเดือน", "index, seasonally adjusted · monthly"), good="up"),
     stat("manufacturing", "econ", "RGNRMPIM00002", Text("การผลิตอุตสาหกรรม", "Manufacturing output"),
-         Text("ดัชนี ปรับฤดูกาล · รายเดือน", "index, seasonally adjusted · monthly")),
+         Text("ดัชนี ปรับฤดูกาล · รายเดือน", "index, seasonally adjusted · monthly"), good="up"),
     stat("sentiment", "econ", "EIBSIM00057", Text("ความเชื่อมั่นภาคธุรกิจ", "Business sentiment"),
-         Text("ดัชนี 50 คือทรงตัว · รายเดือน", "index, 50 is neutral · monthly")),
+         Text("ดัชนี 50 คือทรงตัว · รายเดือน", "index, 50 is neutral · monthly"), good="up"),
     stat("unemployment", "econ", "RLLFSWKM00079", Text("อัตราการว่างงาน", "Unemployment rate"),
-         Text("รายเดือน", "monthly"), unit="%", decimals=2, change="diff"),
+         Text("รายเดือน", "monthly"), unit="%", decimals=2, change="diff", good="down"),
     stat("tourists", "econ", "EITOURISTM00267", Text("นักท่องเที่ยวต่างชาติ", "Foreign tourists"),
-         Text("ล้านคน · รายเดือน", "million people · monthly"), decimals=2, scale=1e-3),
+         Text("ล้านคน · รายเดือน", "million people · monthly"), decimals=2, scale=1e-3, good="up"),
 
     stat("exports", "ext", "XTBOP0OVL0M15593", Text("มูลค่าส่งออก", "Exports"),
-         Text("พันล้านดอลลาร์ · รายเดือน", "USD bn · monthly"), scale=1e-3),
+         Text("พันล้านดอลลาร์ · รายเดือน", "USD bn · monthly"), scale=1e-3, good="up"),
     stat("trade_balance", "ext", "XTBOP0OVL0M15595", Text("ดุลการค้า", "Trade balance"),
-         Text("พันล้านดอลลาร์ · รายเดือน", "USD bn · monthly"), decimals=2, scale=1e-3, change="diff"),
+         Text("พันล้านดอลลาร์ · รายเดือน", "USD bn · monthly"), decimals=2, scale=1e-3, change="diff",
+         good="up", chart="bars"),
     stat("current_account", "ext", "XTBOP0OVL0M15597", Text("ดุลบัญชีเดินสะพัด", "Current account"),
-         Text("พันล้านดอลลาร์ · รายเดือน", "USD bn · monthly"), decimals=2, scale=1e-3, change="diff"),
+         Text("พันล้านดอลลาร์ · รายเดือน", "USD bn · monthly"), decimals=2, scale=1e-3, change="diff",
+         good="up", chart="bars"),
     stat("reserves", "ext", "XTRSV00000M00697", Text("ทุนสำรองระหว่างประเทศ", "International reserves"),
-         Text("เงินตราต่างประเทศ พันล้านดอลลาร์ · รายเดือน", "foreign currency, USD bn · monthly"), scale=1e-3),
+         Text("เงินตราต่างประเทศ พันล้านดอลลาร์ · รายเดือน", "foreign currency, USD bn · monthly"), scale=1e-3, good="up"),
 ]
 
 assert {s.group for s in SERIES} <= {g.id for g in GROUPS}, "every series needs a known group"
 assert len({s.id for s in SERIES}) == len(SERIES), "series ids must be unique"
 assert all(s.change == "diff" for s in SERIES if s.unit == "%"), "a percent change of a rate means nothing"
+assert all(s.change == "diff" for s in SERIES if s.chart == "bars"), "bars are balances around zero, so they move by difference"

@@ -50,6 +50,35 @@ def test_sample_writes_every_series_in_the_shape_the_app_reads(tmp_path):
         assert all(isinstance(p[1], float) for p in s["points"])
         assert s["group"] in {g["id"] for g in data["groups"]}
         assert s["change"] in {"pct", "diff"}
+        assert s["good"] in {"up", "down", None}
+        assert s["chart"] in {"line", "bars"}
+
+
+def test_the_data_file_carries_each_series_polarity_and_chart_form(tmp_path):
+    out = tmp_path / "dashboard.json"
+    build_data.main(["--sample", "--out", str(out)])
+    by_id = {s["id"]: s for s in json.loads(out.read_text(encoding="utf-8"))["series"]}
+    assert by_id["unemployment"]["good"] == "down"
+    assert by_id["usd_thb"]["good"] is None
+    assert by_id["trade_balance"]["chart"] == "bars"
+    assert by_id["exports"]["chart"] == "line"
+
+
+def test_polarity_says_which_way_is_good_news_and_stays_silent_on_prices():
+    good = {s.id: s.good for s in series.SERIES}
+    assert good["unemployment"] == "down"
+    ups = ["consumption", "investment", "manufacturing", "sentiment", "tourists", "exports", "reserves",
+           "trade_balance", "current_account"]
+    assert all(good[i] == "up" for i in ups)
+    neutral = ["usd_thb", "eur_thb", "jpy_thb", "cny_thb", "gbp_thb", "neer", "policy_rate", "thor", "bond_10y",
+               "cpi_yoy"]
+    assert all(good[i] is None for i in neutral)
+    assert set(good) == {"unemployment", *ups, *neutral}, "every series has a polarity decision"
+
+
+def test_only_the_balances_draw_as_bars_and_bars_move_by_difference():
+    assert {s.id for s in series.SERIES if s.chart == "bars"} == {"trade_balance", "current_account"}
+    assert all(s.change == "diff" for s in series.SERIES if s.chart == "bars")
 
 
 def test_sample_writes_one_summary_line_per_group(tmp_path):
