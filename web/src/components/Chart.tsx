@@ -58,7 +58,6 @@ export function Chart({ points, width, height, stepped, label, format, formatDay
               <line className="grid" x1={0} x2={width} y1={g.loY} y2={g.loY} />
             </>
           )}
-          <polygon points={g.area} />
           <polyline points={g.line} />
         </svg>
         {axes && (

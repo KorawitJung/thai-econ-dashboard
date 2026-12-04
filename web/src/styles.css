@@ -5,11 +5,7 @@
   --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 4px 16px rgba(16, 24, 40, .06);
   --shadow-hover: 0 2px 4px rgba(16, 24, 40, .06), 0 12px 32px rgba(16, 24, 40, .10);
   --ease: cubic-bezier(.2, .7, .2, 1);
-  --c-fx: #2a83f6;
-  --c-rate: #6d5dfc;
-  --c-infl: #e0654a;
-  --c-econ: #0aa5b5;
-  --c-ext: #0f9d6b;
+  --warning: #fbb315;
   --up: #12a150;
   --down: #e0484a;
   --flat: #80858f;
@@ -24,6 +20,13 @@
   --muted: #80858f;
   --accent: #5b4cf0;
   --accent-soft: #ecebff;
+  /* Group colors are slots 1 to 5 of the validated reference palette. Four sit under 3:1 on white,
+     so they color marks only, never text, and every value is also in the table view. */
+  --c-fx: #257de0;
+  --c-rate: #f47230;
+  --c-infl: #00b894;
+  --c-econ: #f2a600;
+  --c-ext: #ee7fac;
 }
 [data-theme="dark"] {
   --bg: #0e1014;
@@ -35,6 +38,11 @@
   --muted: #7e8594;
   --accent: #8f84ff;
   --accent-soft: #252244;
+  --c-fx: #338ced;
+  --c-rate: #e76624;
+  --c-infl: #00a888;
+  --c-econ: #d28e05;
+  --c-ext: #e24d8b;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
   --shadow-hover: 0 2px 4px rgba(0, 0, 0, .35), 0 12px 32px rgba(0, 0, 0, .35);
   --up: #30d158;
@@ -61,7 +69,7 @@ button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .muted { color: var(--muted); }
-.num { font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: -.3px; }
+.num { font-weight: 700; letter-spacing: -.3px; }
 .fg-up { color: var(--up); }
 .fg-down { color: var(--down); }
 .fg-flat { color: var(--flat); }
@@ -141,7 +149,7 @@ button { cursor: pointer; }
   border: 1px solid var(--border);
 }
 .status .dot { width: 7px; height: 7px; border-radius: 50%; background: #1fbf75; box-shadow: 0 0 0 3px color-mix(in srgb, #1fbf75 25%, transparent); }
-.status.sample { color: var(--c-infl); border-color: color-mix(in srgb, var(--c-infl) 35%, var(--border)); background: color-mix(in srgb, var(--c-infl) 10%, var(--surface)); }
+.status.sample { color: var(--text); border-color: color-mix(in srgb, var(--warning) 55%, var(--border)); background: color-mix(in srgb, var(--warning) 14%, var(--surface)); }
 .state { display: grid; gap: 10px; justify-items: start; }
 .state p { margin: 0; }
 .footnote { margin: 28px 0 0; font-size: 12px; color: var(--muted); }
@@ -170,6 +178,8 @@ button { cursor: pointer; }
 .brief ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
 .brief li { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 12px; }
 .brief li .n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; background: var(--cat); }
+/* White is unreadable on the yellow slot, so its number is near-black in both modes. */
+.brief li.tint-econ .n { color: #0b0b0b; }
 .brief .th { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.5; }
 .brief .en { margin: 2px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
 
@@ -200,11 +210,11 @@ button { cursor: pointer; }
   font-weight: 600;
   padding: 2px 9px 2px 7px;
   border-radius: 999px;
-  color: var(--cat);
-  background: color-mix(in srgb, var(--cat) 12%, transparent);
+  color: var(--text-2);
+  background: var(--surface-2);
   white-space: nowrap;
 }
-.tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--cat); }
 .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pill.up { color: var(--up); background: color-mix(in srgb, var(--up) 12%, transparent); }
 .pill.down { color: var(--down); background: color-mix(in srgb, var(--down) 12%, transparent); }
@@ -219,15 +229,14 @@ button { cursor: pointer; }
 }
 svg.chart { display: block; width: 100%; overflow: visible; }
 svg.chart polyline { fill: none; stroke: var(--cat); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-svg.chart polygon { fill: var(--cat); opacity: .12; }
-svg.chart line.grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+svg.chart line.grid { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
 /* Above the tile's stretched open button, so pointing at the chart reads values instead of opening the card. */
 .chart-wrap { position: relative; touch-action: pan-y; cursor: crosshair; border-radius: 8px; -webkit-tap-highlight-color: transparent; }
 .chart-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 /* Marks are placed in percent of the plot alone, so the date row under the large chart cannot shift them. */
 .chart-plot { position: relative; }
-.chart-cursor { position: absolute; top: 0; height: 100%; border-left: 1px dashed var(--muted); pointer-events: none; }
-.chart-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--cat); box-shadow: 0 0 0 3px var(--surface); pointer-events: none; }
+.chart-cursor { position: absolute; top: 0; height: 100%; border-left: 1px solid var(--muted); pointer-events: none; }
+.chart-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--cat); box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
 .chart-tip {
   position: absolute; top: 0; z-index: 2; transform: translate(-50%, calc(-100% - 6px));
   display: flex; flex-direction: column; align-items: center; padding: 4px 9px; border-radius: 8px;
@@ -279,7 +288,7 @@ svg.chart line.grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 
 .statrow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
 .stat { padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
 .stat dt { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
-.stat dd { margin: 0; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat dd { margin: 0; font-size: 18px; font-weight: 700; }
 .meeting { margin-top: 14px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border); }
 .meeting-head { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-weight: 600; }
 .meeting .decision { margin: 6px 0 0; font-size: 14px; color: var(--text-2); }

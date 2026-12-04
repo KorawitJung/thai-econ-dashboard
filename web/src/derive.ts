@@ -64,8 +64,6 @@ export function rangeChange(s: Series, pts: Point[]): Change {
 
 export interface Geometry {
   line: string
-  area: string
-  baseY: number
   /** One [x, y] per data point, in chart units, for marking the point a reader is looking at. */
   marks: [number, number][]
   lo: number
@@ -92,9 +90,8 @@ export function geometry(pts: Point[], w: number, h: number, pad: number, steppe
     xy.push([x(d), y(v)])
   })
   const line = xy.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ')
-  const area = `${line} ${xy.at(-1)![0].toFixed(1)},${h} ${xy[0]![0].toFixed(1)},${h}`
   const marks = pts.map(([d, v]): [number, number] => [x(d), y(v)])
-  return { line, area, baseY: y(pts[0]![1]), marks, lo, hi, loY: y(lo), hiY: y(hi) }
+  return { line, marks, lo, hi, loY: y(lo), hiY: y(hi) }
 }
 
 /**
