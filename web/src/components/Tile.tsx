@@ -1,6 +1,6 @@
 import type { Lang, Series } from '../data'
 import type { Range } from '../derive'
-import { direction, formatChange, formatPrecise, formatValue, last, rangeChange, windowed } from '../derive'
+import { chartMode, direction, formatChange, formatPrecise, formatValue, last, rangeChange, windowed } from '../derive'
 import type { Strings } from '../i18n'
 import { formatDay } from '../i18n'
 import { Chart } from './Chart'
@@ -24,7 +24,7 @@ export function Tile({ series: s, lang, t, range, onOpen }: Props) {
         <span className="num">{formatValue(s, last(s)[1])}</span>
         <span className={`pill ${direction(change)}`}>{formatChange(change)}</span>
       </p>
-      <Chart key={range} points={pts} width={300} height={70} stepped={s.frequency === 'event'}
+      <Chart key={range} points={pts} width={300} height={70} mode={chartMode(s)}
         label={`${s.name[lang]}. ${t.chartHint}`} format={(v) => formatPrecise(s, v)}
         formatDay={(d) => formatDay(s.frequency, d, lang)} />
       <p className="foot">{t.asOf} {formatDay(s.frequency, last(s)[0], lang)} · {range}</p>

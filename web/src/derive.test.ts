@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Point, Series } from './data'
 import { DataError, parseDashboard } from './data'
-import { coversRange, direction, filterSeries, formatChange, formatPrecise, geometry, latestChange, pointIndexAt, windowed } from './derive'
+import { chartMode, coversRange, direction, filterSeries, formatChange, formatPrecise, formatTick, geometry, latestChange, niceTicks, pointIndexAt, windowed } from './derive'
 import { formatMonth } from './i18n'
 
 const base = { group: 'fx', name: { th: 'ก', en: 'A' }, sub: { th: 'ข', en: 'B' }, source: { th: 'ค', en: 'C' }, decimals: 2 }
@@ -77,26 +77,111 @@ describe('pointIndexAt', () => {
   const daily: Point[] = [['2026-01-01', 1], ['2026-01-02', 2], ['2026-01-11', 3]]
 
   it('picks the point nearest in time to where the pointer is', () => {
-    expect(pointIndexAt(daily, 0.08, false)).toBe(1)
-    expect(pointIndexAt(daily, 0.6, false)).toBe(2)
+    expect(pointIndexAt(daily, 0.08, 'line')).toBe(1)
+    expect(pointIndexAt(daily, 0.6, 'line')).toBe(2)
   })
 
   it('keeps the pointer on the chart when it runs past either end', () => {
-    expect(pointIndexAt(daily, -0.4, false)).toBe(0)
-    expect(pointIndexAt(daily, 1.7, false)).toBe(2)
+    expect(pointIndexAt(daily, -0.4, 'line')).toBe(0)
+    expect(pointIndexAt(daily, 1.7, 'line')).toBe(2)
   })
 
   it('reads a decision series as the rate in force, not the next decision', () => {
     const rate: Point[] = [['2026-01-01', 1.25], ['2026-02-01', 1.0], ['2026-12-31', 1.0]]
-    expect(pointIndexAt(rate, 0.09, true)).toBe(1)
-    expect(pointIndexAt(rate, 0.08, true)).toBe(0)
+    expect(pointIndexAt(rate, 0.09, 'step')).toBe(1)
+    expect(pointIndexAt(rate, 0.08, 'step')).toBe(0)
   })
 })
 
 describe('geometry marks', () => {
   it('gives one mark per data point, at its place on the chart', () => {
-    const g = geometry([['2026-01-01', 1], ['2026-01-11', 3]], 100, 50, 0, true)
+    const g = geometry([['2026-01-01', 1], ['2026-01-11', 3]], 100, 50, 0, 'step')
     expect(g.marks).toEqual([[0, 50], [100, 0]])
+  })
+})
+
+describe('niceTicks', () => {
+  const steps = (v: number[]) => v.slice(1).map((x, i) => Number((x - v[i]!).toPrecision(6)))
+  const round = (step: number) => {
+    const m = step / 10 ** Math.floor(Math.log10(step))
+    return [1, 2, 2.5, 5].some((r) => Math.abs(m - r) < 1e-9)
+  }
+
+  it.each([
+    [32.14, 33.81], [0.4512, 0.9874], [-2.37, 1.12], [-5.1, -0.2], [228.3, 251.7], [0, 100], [34.0374, 34.6],
+  ])('covers %f..%f with 3 to 5 evenly spaced round values', (lo, hi) => {
+    const { values } = niceTicks(lo, hi)
+    expect(values.length).toBeGreaterThanOrEqual(3)
+    expect(values.length).toBeLessThanOrEqual(5)
+    expect(values[0]).toBeLessThanOrEqual(lo)
+    expect(values.at(-1)).toBeGreaterThanOrEqual(hi)
+    const s = steps(values)
+    expect(new Set(s).size).toBe(1)
+    expect(round(s[0]!)).toBe(true)
+  })
+
+  it('labels every tick with the decimals of its step and no raw extremes', () => {
+    const t = niceTicks(32.14, 33.81)
+    expect(t.values).toEqual([32, 32.5, 33, 33.5, 34])
+    expect(t.values.map((v) => formatTick(v, t.decimals, ''))).toEqual(['32.0', '32.5', '33.0', '33.5', '34.0'])
+    expect(formatTick(niceTicks(0.4512, 0.9874).values[1]!, niceTicks(0.4512, 0.9874).decimals, '%')).toBe('0.6%')
+  })
+
+  it('runs through zero on a range that crosses it, with no negative zero', () => {
+    const t = niceTicks(-2.37, 1.12)
+    expect(t.values).toContain(0)
+    expect(t.values.map((v) => formatTick(v, t.decimals, '%'))).not.toContain('-0%')
+    expect(t.values).toEqual([-2.5, 0, 2.5])
+  })
+
+  it('prefers the step that fits the data tightest, so a rate in quarter points reads in quarters', () => {
+    expect(niceTicks(2, 2.5).values).toEqual([2, 2.25, 2.5])
+  })
+
+  it('gives a flat series a band around its value', () => {
+    const t = niceTicks(2, 2)
+    expect(t.values[0]).toBeLessThan(2)
+    expect(t.values.at(-1)).toBeGreaterThan(2)
+    expect(t.values).toContain(2)
+    expect(niceTicks(0, 0).values).toContain(0)
+  })
+})
+
+describe('columns', () => {
+  const pts: Point[] = [['2026-01-01', 2], ['2026-02-01', -1], ['2026-03-01', 1]]
+
+  it('start at the zero baseline, with negative values below it', () => {
+    const g = geometry(pts, 90, 30, 0, 'bars')
+    const r = (v: number) => Math.round(v * 1e6) / 1e6
+    expect(r(g.zeroY!)).toBe(20)
+    expect(g.bars.map((b) => [r(b.top), r(b.bottom), b.negative])).toEqual([[0, 20, false], [20, 30, true], [10, 20, false]])
+  })
+
+  it('sit in equal slots, one per point, and include zero even when every value is positive', () => {
+    const g = geometry([['2026-01-01', 2], ['2026-02-01', 4]], 100, 40, 0, 'bars')
+    expect(g.bars.map((b) => [b.x, b.slot])).toEqual([[25, 50], [75, 50]])
+    expect(g.bars[0]!.bottom).toBe(40)
+  })
+
+  it('pick the slot under the pointer', () => {
+    expect(pointIndexAt(pts, 0.5, 'bars')).toBe(1)
+    expect(pointIndexAt(pts, 0.99, 'bars')).toBe(2)
+    expect(pointIndexAt(pts, 1.5, 'bars')).toBe(2)
+  })
+})
+
+describe('zero line', () => {
+  it('appears on a line whose range crosses zero and not on one that stays above it', () => {
+    expect(geometry([['2026-01-01', -1], ['2026-02-01', 3]], 100, 40, 0, 'line').zeroY).toBe(30)
+    expect(geometry([['2026-01-01', 1], ['2026-02-01', 3]], 100, 40, 0, 'line').zeroY).toBeNull()
+  })
+})
+
+describe('chartMode', () => {
+  it('draws balances as bars, decisions as steps and everything else as a line', () => {
+    expect(chartMode(mk({ chart: 'bars', frequency: 'monthly', points: [] }))).toBe('bars')
+    expect(chartMode(mk({ frequency: 'event', points: [] }))).toBe('step')
+    expect(chartMode(mk({ points: [] }))).toBe('line')
   })
 })
 
@@ -117,12 +202,12 @@ describe('formatMonth', () => {
 
 describe('geometry', () => {
   it('draws a series that never moved through the middle of the box, not along its floor', () => {
-    const g = geometry([['2026-01-01', 1], ['2026-06-01', 1]], 100, 50, 0, false)
+    const g = geometry([['2026-01-01', 1], ['2026-06-01', 1]], 100, 50, 0, 'line')
     expect(g.line).toBe('0.0,25.0 100.0,25.0')
   })
 
   it('places points by date, so a gap in time is a gap on the chart', () => {
-    const g = geometry([['2026-01-01', 1], ['2026-01-02', 2], ['2026-01-11', 3]], 100, 50, 0, false)
+    const g = geometry([['2026-01-01', 1], ['2026-01-02', 2], ['2026-01-11', 3]], 100, 50, 0, 'line')
     const xs = g.line.split(' ').map((p) => Number(p.split(',')[0]))
     expect(xs).toEqual([0, 10, 100])
   })

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Dashboard, Lang, Series } from '../data'
 import type { Range } from '../derive'
-import { coversRange, direction, formatChange, formatPrecise, formatValue, last, latestChange, rangeChange, windowed } from '../derive'
+import { chartMode, coversRange, direction, formatChange, formatPrecise, formatValue, last, latestChange, rangeChange, windowed } from '../derive'
 import type { Strings } from '../i18n'
 import { formatDate, formatDay } from '../i18n'
 import { Chart } from './Chart'
@@ -40,7 +40,7 @@ export function Detail({ data, series: s, lang, t, range, onClose }: Props) {
         <span className="num">{formatValue(s, last(s)[1])}</span>
         <span className={`pill ${direction(change)}`}>{formatChange(change)} {span}</span>
       </p>
-      <Chart key={range} points={pts} width={800} height={300} stepped={s.frequency === 'event'} axes
+      <Chart key={range} points={pts} width={800} height={300} mode={chartMode(s)} axes unit={s.unit}
         label={`${s.name[lang]} ${formatChange(change)} ${span}. ${t.chartHint}`} format={(v) => formatPrecise(s, v)}
         formatDay={(d) => formatDay(s.frequency, d, lang)} />
       <dl className="statrow">
